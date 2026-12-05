@@ -9,7 +9,7 @@ import (
 	"kingdee-kapi/pkg/core"
 )
 
-// 从 client 包重新导出公共类型，调用方可以直接使用根包，
+// Client 从 Client 包重新导出公共类型，调用方可以直接使用根包，
 // 无需依赖内部包的目录结构。
 type Client = client.Client
 type TokenRequest = client.TokenRequest

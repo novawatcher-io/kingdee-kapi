@@ -63,12 +63,17 @@ func TestGetAccessToken(t *testing.T) {
 	}`)
 	fetcher := newFakeFetcher(response)
 	client := newTestClient(t, fetcher)
-	client.now = func() time.Time { return time.Date(2026, 12, 5, 8, 0, 0, 0, time.FixedZone("UTC+8", 8*60*60)) }
+	client.now = func() time.Time {
+		return time.Date(2026, 12, 5, 8, 0, 0, 0, time.FixedZone("UTC+8", 8*60*60))
+	}
 	client.nonce = func() (string, error) { return "test-nonce", nil }
 
 	token, err := client.GetAccessToken(context.Background(), TokenRequest{
-		ClientID: "app-id", ClientSecret: "secret", Username: "operator",
-		AccountID: "dc-id", Language: "zh_CN",
+		ClientID:     "app-id",
+		ClientSecret: "secret",
+		Username:     "operator",
+		AccountID:    "dc-id",
+		Language:     "zh_CN",
 	})
 	if err != nil {
 		t.Fatal(err)
