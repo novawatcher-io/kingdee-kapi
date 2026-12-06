@@ -60,7 +60,7 @@ func TestNewClientGetsTokenAndCallsService(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	token, err := client.GetAccessToken(ctx, TokenRequest{
+	token, err := client.GetSession().GetAccessToken(ctx, &TokenRequest{
 		ClientID:     "app-id",
 		ClientSecret: "app-secret",
 		Username:     "operator",
@@ -69,8 +69,8 @@ func TestNewClientGetsTokenAndCallsService(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if token.AccessToken != "test-access-token" {
-		t.Fatalf("access token = %q, want test-access-token", token.AccessToken)
+	if token.GetAccessToken() != "test-access-token" {
+		t.Fatalf("access token = %q, want test-access-token", token.GetAccessToken())
 	}
 
 	response, err := client.Call(ctx, "/service/example", map[string]any{"id": 1})

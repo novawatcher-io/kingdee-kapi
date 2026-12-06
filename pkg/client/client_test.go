@@ -89,6 +89,9 @@ func TestGetAccessToken(t *testing.T) {
 	if err := json.Unmarshal(body, &params); err != nil {
 		t.Fatal(err)
 	}
+	if _, ok := params["TokenRequest"]; ok {
+		t.Fatalf("request body unexpectedly contains nested TokenRequest: %s", body)
+	}
 	for key, want := range map[string]string{
 		"client_id": "app-id", "client_secret": "secret",
 		"username": "operator", "accountId": "dc-id",
