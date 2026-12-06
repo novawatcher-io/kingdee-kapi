@@ -1,2 +1,3 @@
 .idea
-kingdee_rls_test.go
+kingdee_live_test.go
+procurement_live_test.go

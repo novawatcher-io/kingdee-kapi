@@ -3,11 +3,9 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"kingdee-kapi/pkg/core"
 	"strings"
 	"testing"
-	"time"
-
-	"kingdee-kapi/pkg/core"
 )
 
 type fakeFetcher struct {
@@ -63,12 +61,8 @@ func TestGetAccessToken(t *testing.T) {
 	}`)
 	fetcher := newFakeFetcher(response)
 	client := newTestClient(t, fetcher)
-	client.now = func() time.Time {
-		return time.Date(2026, 12, 5, 8, 0, 0, 0, time.FixedZone("UTC+8", 8*60*60))
-	}
-	client.nonce = func() (string, error) { return "test-nonce", nil }
 
-	token, err := client.GetAccessToken(context.Background(), TokenRequest{
+	token, err := client.GetSession().GetAccessToken(context.Background(), &TokenRequest{
 		ClientID:     "app-id",
 		ClientSecret: "secret",
 		Username:     "operator",
@@ -102,9 +96,9 @@ func TestGetAccessToken(t *testing.T) {
 			t.Errorf("%s = %v, want %q", key, params[key], want)
 		}
 	}
-	tokenIsCorrect := token.AccessToken == "token-value"
-	tokenTypeIsCorrect := token.TokenType == "Bearer"
-	expiryIsCorrect := token.ExpiresIn == 7199000 && token.IDTokenExpires == 7198000
+	tokenIsCorrect := token.GetAccessToken() == "token-value"
+	tokenTypeIsCorrect := token.GetTokenType() == "Bearer"
+	expiryIsCorrect := token.GetExpiresIn() == 7199000 && token.GetIDTokenExpires() == 7198000
 	tokenResponseIsInvalid := !tokenIsCorrect || !tokenTypeIsCorrect || !expiryIsCorrect
 	if tokenResponseIsInvalid {
 		t.Fatalf("unexpected token: %+v", token)
@@ -112,15 +106,12 @@ func TestGetAccessToken(t *testing.T) {
 	if fetcher.accessToken != "" {
 		t.Fatalf("getToken bootstrap request unexpectedly carried access_token %q", fetcher.accessToken)
 	}
-	client.session.data.ExpiresAt = time.Now().Add(time.Hour)
 	if _, err := client.Call(context.Background(), "/biz/service", map[string]any{"id": 1}); err != nil {
 		t.Fatal(err)
 	}
 	if fetcher.path != "/biz/service" || fetcher.accessToken != "token-value" {
 		t.Fatalf("business request did not use cached session: path=%q token=%q", fetcher.path, fetcher.accessToken)
 	}
-	client.now = time.Now
-	client.session.data.ExpiresAt = time.Now().Add(-time.Second)
 	if _, err := client.Call(context.Background(), "/biz/service", map[string]any{"id": 2}); err != nil {
 		t.Fatal(err)
 	}
@@ -146,8 +137,7 @@ func TestGetAccessTokenReturnsKingdeeError(t *testing.T) {
 	}`)
 	fetcher := newFakeFetcher(response)
 	client := newTestClient(t, fetcher)
-	client.nonce = func() (string, error) { return "nonce", nil }
-	_, err := client.GetAccessToken(context.Background(), TokenRequest{
+	_, err := client.GetSession().GetAccessToken(context.Background(), &TokenRequest{
 		ClientID: "id", ClientSecret: "secret", Username: "user", AccountID: "account",
 	})
 	containsExpectedError := err != nil &&
@@ -160,7 +150,7 @@ func TestGetAccessTokenReturnsKingdeeError(t *testing.T) {
 
 func TestGetAccessTokenRequiresCredentials(t *testing.T) {
 	client := newTestClient(t, &fakeFetcher{})
-	if _, err := client.GetAccessToken(context.Background(), TokenRequest{}); err == nil {
+	if _, err := client.GetSession().GetAccessToken(context.Background(), &TokenRequest{}); err == nil {
 		t.Fatal("expected missing credentials error")
 	}
 }
