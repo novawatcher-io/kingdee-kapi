@@ -2,6 +2,7 @@
 package kapi
 
 import (
+	"kingdee-kapi/pkg/api"
 	"net/http"
 
 	"kingdee-kapi/adapters"
@@ -19,7 +20,7 @@ type APIError = client.APIError
 // NewClient 根据金蝶服务器 URL 创建客户端，例如
 // https://kingdee.example.com。URL 可以包含部署时使用的上下文路径。
 // httpClient 为 nil 时使用 http.DefaultClient。
-func NewClient(baseURL string, httpClient *http.Client) (*Client, error) {
+func NewClient(baseURL string, input api.TokenRequest, httpClient *http.Client) (*Client, error) {
 	fetcher, err := adapters.NewFetcherHTTP(baseURL, httpClient)
 	if err != nil {
 		return nil, err
@@ -28,5 +29,5 @@ func NewClient(baseURL string, httpClient *http.Client) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return client.New(requestCore)
+	return client.New(requestCore, input)
 }

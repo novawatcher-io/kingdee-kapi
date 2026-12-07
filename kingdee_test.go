@@ -44,6 +44,12 @@ func TestNewClientGetsTokenAndCallsService(t *testing.T) {
 			if got := r.Header.Get("access_token"); got != "test-access-token" {
 				t.Errorf("business request access_token = %q, want test-access-token", got)
 			}
+			if got := r.Header.Get("Idempotency-Key"); got != "request-123" {
+				t.Errorf("Idempotency-Key = %q, want request-123", got)
+			}
+			if got := r.Header.Get("x-acgw-identity"); got != "identity-value" {
+				t.Errorf("x-acgw-identity = %q, want identity-value", got)
+			}
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"result":"ok"}`))
 
@@ -54,18 +60,18 @@ func TestNewClientGetsTokenAndCallsService(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := NewClient(server.URL, server.Client())
+	client, err := NewClient(server.URL, &TokenRequest{
+		ClientID:     "app-id",
+		ClientSecret: "app-secret",
+		Username:     "operator",
+		AccountID:    "data-center",
+	}, server.Client())
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	ctx := context.Background()
-	token, err := client.GetSession().GetAccessToken(ctx, &TokenRequest{
-		ClientID:     "app-id",
-		ClientSecret: "app-secret",
-		Username:     "operator",
-		AccountID:    "data-center",
-	})
+	token, err := client.GetSession().GetAccessToken(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +79,15 @@ func TestNewClientGetsTokenAndCallsService(t *testing.T) {
 		t.Fatalf("access token = %q, want test-access-token", token.GetAccessToken())
 	}
 
-	response, err := client.Call(ctx, "/service/example", map[string]any{"id": 1})
+	response, err := client.CallWithHeaders(
+		ctx,
+		"/service/example",
+		map[string]any{"id": 1},
+		http.Header{
+			"Idempotency-Key": []string{"request-123"},
+			"X-Acgw-Identity": []string{"identity-value"},
+		},
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +97,12 @@ func TestNewClientGetsTokenAndCallsService(t *testing.T) {
 }
 
 func TestNewClientRejectsInvalidURL(t *testing.T) {
-	if _, err := NewClient("/kapi", nil); err == nil {
+	if _, err := NewClient("/kapi", &TokenRequest{
+		ClientID:     "app-id",
+		ClientSecret: "app-secret",
+		Username:     "operator",
+		AccountID:    "data-center",
+	}, nil); err == nil {
 		t.Fatal("expected invalid base URL error")
 	}
 }

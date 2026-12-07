@@ -28,7 +28,7 @@ func (s *accessTokenSession) GetSession() (*core.SessionData, error) {
 }
 
 func (s *accessTokenSession) RefreshSession(ctx context.Context, requestCore *core.Core) error {
-	token, err := s.client.requestAccessToken(ctx, requestCore, s.input)
+	token, err := s.client.requestAccessToken(ctx, requestCore)
 	if err != nil {
 		return err
 	}
@@ -43,4 +43,10 @@ func (s *accessTokenSession) RefreshSession(ctx context.Context, requestCore *co
 	s.data = data
 	s.mu.Unlock()
 	return nil
+}
+
+func (s *accessTokenSession) GetTokenRequest() api.TokenRequest {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.input
 }

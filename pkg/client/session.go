@@ -22,13 +22,21 @@ type session struct {
 	now          func() time.Time
 }
 
-func newSession(c *Client) api.Session {
-	return &session{
-		sessionInput: &TokenRequest{},
+func newSession(c *Client, input api.TokenRequest) api.Session {
+	s := &session{
+		sessionInput: input,
 		now:          time.Now,
 		nonce:        util.RandomNonce,
 		c:            c,
 	}
+
+	s.session = &accessTokenSession{
+		client: s.c,
+		input:  s.sessionInput,
+		now:    s.now,
+	}
+	s.c.core.SetSession(s.session)
+	return s
 }
 
 func (s *session) validateTokenRequest(input api.TokenRequest) error {
@@ -50,7 +58,7 @@ func (s *session) validateTokenRequest(input api.TokenRequest) error {
 // GetAccessToken 返回当前会话令牌；令牌缺失或临近过期时会调用增强型认证接口重新获取。
 // 重新获取时会生成 nonce 和 UTC 时间戳。金蝶接受与服务端时间相差不超过五分钟的时间戳，
 // 且该接口每分钟最多调用 30 次。
-func (s *session) GetAccessToken(ctx context.Context, input api.TokenRequest) (api.Token, error) {
+func (s *session) GetAccessToken(ctx context.Context) (api.Token, error) {
 	if s == nil {
 		return nil, errors.New("kingdee client is nil")
 	}
@@ -58,18 +66,8 @@ func (s *session) GetAccessToken(ctx context.Context, input api.TokenRequest) (a
 	s.sessionMu.Lock()
 	defer s.sessionMu.Unlock()
 
-	if err := s.validateTokenRequest(input); err != nil {
+	if err := s.validateTokenRequest(s.sessionInput); err != nil {
 		return nil, err
-	}
-
-	if s.session == nil || s.sessionInput != input {
-		s.sessionInput = input
-		s.session = &accessTokenSession{
-			client: s.c,
-			input:  input,
-			now:    s.now,
-		}
-		s.c.core.SetSession(s.session)
 	}
 
 	data, err := s.c.core.GetSessionData(ctx)

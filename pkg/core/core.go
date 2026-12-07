@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"kingdee-kapi/pkg/api"
+	"net/http"
 	"sync"
 	"time"
 )
@@ -13,6 +15,7 @@ import (
 type Session interface {
 	GetSession() (*SessionData, error)
 	RefreshSession(context.Context, *Core) error
+	GetTokenRequest() api.TokenRequest
 }
 
 // SessionData 保存 access_token 及其过期时间，Payload 可保存上层需要的令牌响应。
@@ -34,7 +37,9 @@ func New(fetcher Fetcher) (*Core, error) {
 	if fetcher == nil {
 		return nil, errors.New("fetcher is required")
 	}
-	return &Core{fetcher: fetcher}, nil
+	return &Core{
+		fetcher: fetcher,
+	}, nil
 }
 
 // SetSession 设置负责获取和刷新令牌的会话实现。
@@ -88,7 +93,7 @@ func (c *Core) Request(ctx context.Context, servicePath string, params any) ([]b
 	if c == nil || c.fetcher == nil {
 		return nil, errors.New("core fetcher is undefined")
 	}
-	return c.fetcher.Run(ctx, servicePath, params, "")
+	return c.fetcher.Run(ctx, servicePath, params, "", c.session.GetTokenRequest())
 }
 
 // Call 获取当前会话令牌后调用指定服务，并返回原始响应内容。
@@ -102,5 +107,25 @@ func (c *Core) Call(ctx context.Context, servicePath string, params any) ([]byte
 		return nil, err
 	}
 
-	return c.fetcher.Run(ctx, servicePath, params, data.AccessToken)
+	request := c.session.GetTokenRequest()
+
+	return c.fetcher.Run(ctx, servicePath, params, data.AccessToken, request)
+}
+
+// CallWithHeaders 获取当前会话令牌后调用指定服务，并附加调用方提供的请求头。
+func (c *Core) CallWithHeaders(ctx context.Context, servicePath string, params any, headers http.Header) ([]byte, error) {
+	if c == nil || c.fetcher == nil {
+		return nil, errors.New("core fetcher is undefined")
+	}
+
+	data, err := c.GetSessionData(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	fetcher, ok := c.fetcher.(HeaderFetcher)
+	if !ok {
+		return nil, errors.New("core fetcher does not support custom headers")
+	}
+	return fetcher.RunWithHeaders(ctx, servicePath, params, data.AccessToken, headers)
 }

@@ -39,4 +39,6 @@ func main() {
 
 通过 `client.Call(ctx, servicePath, params)` 调用其他苍穹 OpenAPI 服务。该方法从 Core 会话中取得令牌并由 HTTP adapter 写入 `access_token` 请求头；调用方应为每个凭据/数据中心使用独立客户端，避免并发切换认证身份。
 
+需要传递幂等键或调用身份等自定义请求头时，使用 `client.CallWithHeaders(ctx, servicePath, params, headers)`，例如传入 `http.Header{"Idempotency-Key": {"request-id"}, "x-acgw-identity": {"identity"}}`。客户端仍会自动设置 JSON `Content-Type` 和会话 `access_token`。
+
 来源：[金蝶 AI 苍穹 OpenAPI 获取 access_token](https://vip.kingdee.com/knowledge/489812471545485056?productLineId=29&isKnowledge=2&lang=zh-CN)。

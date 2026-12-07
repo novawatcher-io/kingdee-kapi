@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"kingdee-kapi/pkg/api"
 	"kingdee-kapi/pkg/core"
 	"strings"
 	"testing"
@@ -32,14 +33,14 @@ func newTestClient(t *testing.T, fetcher core.Fetcher) *Client {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, err := New(requestCore)
+	client, err := New(requestCore, &TokenRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return client
 }
 
-func (f *fakeFetcher) Run(_ context.Context, path string, params any, accessToken string) ([]byte, error) {
+func (f *fakeFetcher) Run(_ context.Context, path string, params any, accessToken string, input api.TokenRequest) ([]byte, error) {
 	f.path, f.params = path, params
 	f.accessToken = accessToken
 	f.paths = append(f.paths, path)
@@ -62,13 +63,7 @@ func TestGetAccessToken(t *testing.T) {
 	fetcher := newFakeFetcher(response)
 	client := newTestClient(t, fetcher)
 
-	token, err := client.GetSession().GetAccessToken(context.Background(), &TokenRequest{
-		ClientID:     "app-id",
-		ClientSecret: "secret",
-		Username:     "operator",
-		AccountID:    "dc-id",
-		Language:     "zh_CN",
-	})
+	token, err := client.GetSession().GetAccessToken(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,9 +132,7 @@ func TestGetAccessTokenReturnsKingdeeError(t *testing.T) {
 	}`)
 	fetcher := newFakeFetcher(response)
 	client := newTestClient(t, fetcher)
-	_, err := client.GetSession().GetAccessToken(context.Background(), &TokenRequest{
-		ClientID: "id", ClientSecret: "secret", Username: "user", AccountID: "account",
-	})
+	_, err := client.GetSession().GetAccessToken(context.Background())
 	containsExpectedError := err != nil &&
 		strings.Contains(err.Error(), "401") &&
 		strings.Contains(err.Error(), "invalid application")
@@ -150,13 +143,13 @@ func TestGetAccessTokenReturnsKingdeeError(t *testing.T) {
 
 func TestGetAccessTokenRequiresCredentials(t *testing.T) {
 	client := newTestClient(t, &fakeFetcher{})
-	if _, err := client.GetSession().GetAccessToken(context.Background(), &TokenRequest{}); err == nil {
+	if _, err := client.GetSession().GetAccessToken(context.Background()); err == nil {
 		t.Fatal("expected missing credentials error")
 	}
 }
 
 func TestNewRequiresFetcher(t *testing.T) {
-	if _, err := New(nil); err == nil {
+	if _, err := New(nil, &TokenRequest{}); err == nil {
 		t.Fatal("expected missing core error")
 	}
 }

@@ -9,11 +9,12 @@ import (
 // TokenRequest 包含获取 access_token 所需的凭据。
 // ClientSecret 会放在请求 Body 中发送；应使用 HTTPS 并妥善保护该密钥。
 type TokenRequest struct {
-	ClientID     string `json:"client_id"`
-	ClientSecret string `json:"client_secret"`
-	Username     string `json:"username"`
-	AccountID    string `json:"accountId"`
-	Language     string `json:"language,omitempty"`
+	ClientID      string `json:"client_id"`
+	ClientSecret  string `json:"client_secret"`
+	Username      string `json:"username"`
+	AccountID     string `json:"accountId"`
+	Language      string `json:"language,omitempty"`
+	XAcgwIdentity string `json:"x_acgw_identity,omitempty"`
 }
 
 func (t *TokenRequest) GetClientID() string {
@@ -30,6 +31,10 @@ func (t *TokenRequest) GetAccountID() string {
 }
 func (t *TokenRequest) GetLanguage() string {
 	return t.Language
+}
+
+func (t *TokenRequest) GetXAcgwIdentity() string {
+	return t.XAcgwIdentity
 }
 
 // Token 表示 getToken 返回的令牌数据，过期时间单位为毫秒。

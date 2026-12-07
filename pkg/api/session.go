@@ -21,8 +21,9 @@ type TokenRequest interface {
 	GetUsername() string
 	GetAccountID() string
 	GetLanguage() string
+	GetXAcgwIdentity() string
 }
 
 type Session interface {
-	GetAccessToken(ctx context.Context, input TokenRequest) (Token, error)
+	GetAccessToken(ctx context.Context) (Token, error)
 }

@@ -59,6 +59,31 @@ func TestFetcherHTTPRejectsNon2xx(t *testing.T) {
 	}
 }
 
+func TestFetcherHTTPRunWithHeadersSetsIdentity(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("x-acgw-identity"); got != "identity-value" {
+			t.Errorf("x-acgw-identity header = %q, want identity-value", got)
+		}
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer server.Close()
+
+	fetcher, err := NewFetcherHTTP(server.URL, server.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = fetcher.RunWithHeaders(
+		context.Background(),
+		"/service",
+		nil,
+		"",
+		http.Header{"x-acgw-identity": []string{"identity-value"}},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestNewFetcherHTTPRejectsInvalidURL(t *testing.T) {
 	if _, err := NewFetcherHTTP("/kapi", nil); err == nil {
 		t.Fatal("expected invalid URL error")

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"kingdee-kapi/pkg/api"
 	"net/http"
 	"net/url"
 	"strings"
@@ -40,7 +41,12 @@ func NewFetcherHTTP(baseURL string, httpClient *http.Client) (*FetcherHTTP, erro
 
 // Run 将 params 编码为 JSON，发送 POST 请求并返回响应内容。
 // 对于非 2xx 响应，返回错误且不暴露请求内容。
-func (f *FetcherHTTP) Run(ctx context.Context, path string, params any, accessToken string) ([]byte, error) {
+func (f *FetcherHTTP) Run(ctx context.Context, path string, params any, accessToken string, request api.TokenRequest) ([]byte, error) {
+	return f.RunWithHeaders(ctx, path, accessToken, params, request, nil)
+}
+
+// RunWithHeaders 在标准请求头基础上附加调用方提供的请求头。
+func (f *FetcherHTTP) RunWithHeaders(ctx context.Context, path string, accessToken string, params any, request api.TokenRequest, headers http.Header) ([]byte, error) {
 	encoded, err := json.Marshal(params)
 	if err != nil {
 		return nil, fmt.Errorf("encode Kingdee request: %w", err)
@@ -57,9 +63,18 @@ func (f *FetcherHTTP) Run(ctx context.Context, path string, params any, accessTo
 		return nil, fmt.Errorf("create Kingdee request: %w", err)
 	}
 
+	req.Header = make(http.Header, len(headers)+2)
+	for name, values := range headers {
+		for _, value := range values {
+			req.Header.Add(name, value)
+		}
+	}
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
 	if accessToken != "" {
 		req.Header.Set("access_token", accessToken)
+	}
+	if request != nil && request.GetXAcgwIdentity() != "" {
+		req.Header.Set("x-acgw-identity", request.GetXAcgwIdentity())
 	}
 	resp, err := f.httpClient.Do(req)
 	if err != nil {
@@ -77,4 +92,13 @@ func (f *FetcherHTTP) Run(ctx context.Context, path string, params any, accessTo
 	}
 
 	return body, nil
+}
+
+func headerValue(headers http.Header, name string) string {
+	for key, values := range headers {
+		if strings.EqualFold(key, name) && len(values) > 0 {
+			return values[0]
+		}
+	}
+	return ""
 }
